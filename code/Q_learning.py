@@ -4,6 +4,9 @@ import pickle
 import numpy as np
 from tqdm import tqdm
 from vis_gym import *
+import matplotlib.pyplot as plt
+import seaborn as sns
+import pandas as pd
 
 BOLD = '\033[1m'  # ANSI escape sequence for bold text
 RESET = '\033[0m' # ANSI escape sequence to reset text formattin
@@ -161,11 +164,69 @@ def Q_learning(num_episodes=10000, gamma=0.9, epsilon=1, decay_rate=0.999):
     - Q_table (dict): Dictionary containing the Q-values for each state-action pair.
     """
 	Q_table = {}
-	'''
-	YOUR CODE HERE
-	'''
+	N = {}  
+	episode_rewards = []
+
+	for episode in tqdm(range(num_episodes)):
+		obs, _, _, _ = env.reset()
+		done = False
+		total_reward = 0
+		steps = 0
+
+		while not done and steps < 1000:
+			s = hash(obs)
+
+			if s not in Q_table:
+				Q_table[s] = np.zeros(env.action_space.n)
+				N[s] = np.zeros(env.action_space.n)
+
+			if np.random.rand() < epsilon:
+				a = env.action_space.sample()
+			else:
+				a = np.argmax(Q_table[s])
+
+			next_obs, reward, done, info = env.step(a)
+			s_prime = hash(next_obs)
+
+			if s_prime not in Q_table:
+				Q_table[s_prime] = np.zeros(env.action_space.n)
+				N[s_prime] = np.zeros(env.action_space.n)
+			
+			N[s][a] += 1
+			eta = 1 / (1 + N[s][a])
+
+			v_s_prime = np.max(Q_table[s_prime])
+			Q_table[s][a] = (1 - eta) * Q_table[s][a] + eta * (reward + gamma * v_s_prime)
+			
+			obs = next_obs
+			total_reward += reward
+			steps += 1
+
+			if gui_flag:
+				refresh(obs, reward, done, info, delay=0.001)
+
+		episode_rewards.append(total_reward)
+		
+		epsilon *= decay_rate
 	
-	
+	# Calculate running average
+	window_size = 100
+	if len(episode_rewards) >= window_size:
+		running_avg = np.convolve(episode_rewards, np.ones(window_size)/window_size, mode='valid')
+	else:
+		running_avg = []
+
+	plt.figure(figsize=(12, 6))
+	plt.plot(episode_rewards, label='Total Reward per Episode', alpha=0.6)
+	if len(running_avg) > 0:
+		plt.plot(np.arange(window_size-1, len(episode_rewards)), running_avg, label=f'Running Average (window={window_size})', color='red', linewidth=2)
+	plt.title(f'Rewards Per Episode during Training ({num_episodes} episodes, {decay_rate} decay)')
+	plt.xlabel('Episode')
+	plt.ylabel('Total Reward')
+	plt.legend()
+	plt.grid(True)
+	plt.savefig(f'rewards_plot_{num_episodes}_{decay_rate}.png')
+	print(f"Reward plot saved to rewards_plot_{num_episodes}_{decay_rate}.png")
 	return Q_table
 
 '''
@@ -199,28 +260,95 @@ def softmax(x, temp=1.0):
 if not train_flag:
 	
 	rewards = []
+	episode_lengths = []
+	unseen_states = set()
+	q_table_actions = 0
+	random_actions = 0
+	action_names = ['UP', 'DOWN', 'LEFT', 'RIGHT', 'FIGHT', 'HIDE', 'HEAL', 'WAIT']
+	action_counts = {
+		'heal_state': np.zeros(env.action_space.n),
+		'G1': np.zeros(env.action_space.n),
+		'G2': np.zeros(env.action_space.n),
+		'G3': np.zeros(env.action_space.n),
+		'G4': np.zeros(env.action_space.n)
+	}
 
 	filename = 'Q_table_'+str(num_episodes)+'_'+str(decay_rate)+'.pickle'
 	input(f"\n{BOLD}Currently loading Q-table from "+filename+f"{RESET}.  \n\nPress Enter to confirm, or Ctrl+C to cancel and load a different Q-table file.\n(set num_episodes and decay_rate in Q_learning.py).")
 	Q_table = np.load(filename, allow_pickle=True)
 
+
+	print(f"\n--- Evaluation for {filename} ---")
+	print(f"Number of unique states in Q-table: {len(Q_table)}")
+
+	start_time = time.time()
+
 	for episode in tqdm(range(10000)):
 		obs, reward, done, info = env.reset()
 		total_reward = 0
+		episode_length = 0
 		
 		while not done:
 			state = hash(obs)
-			try:
-				action = np.random.choice(env.action_space.n, p=softmax(Q_table[state]))  # Select action using softmax over Q-values
-			except KeyError:
+			
+			# Record action context
+			context = None
+			if obs.get('at_heal'):
+				context = 'heal_state'
+			elif obs.get('guard_in_cell'):
+				context = obs.get('guard_in_cell')
+
+
+			if state in Q_table:
+				action = np.random.choice(env.action_space.n, p=softmax(Q_table[state]))
+				q_table_actions += 1
+			else:
 				action = env.action_space.sample()  # Fallback to random action if state not in Q-table
+				random_actions += 1
+				unseen_states.add(state)
+			
+			if context in action_counts:
+				action_counts[context][action] += 1
 			
 			obs, reward, done, info = env.step(action)
 			
 			total_reward += reward
+			episode_length += 1
 			if gui_flag:
 				refresh(obs, reward, done, info, delay=.1)  # Update the game screen [GUI only]
 
-		#print("Total reward:", total_reward)
 		rewards.append(total_reward)
-	avg_reward = sum(rewards)/len(rewards)
+		episode_lengths.append(episode_length)
+
+	end_time = time.time()
+
+	# --- Print Statistics ---
+	avg_reward = sum(rewards)/len(rewards) if rewards else 0
+	avg_length = sum(episode_lengths)/len(episode_lengths) if episode_lengths else 0
+	total_actions = q_table_actions + random_actions
+	
+	print(f"Average reward over 10,000 episodes: {avg_reward:.2f}")
+	print(f"Average episode length: {avg_length:.2f} actions")
+	print(f"Total time for 10,000 episodes: {end_time - start_time:.2f} seconds")
+	print(f"Number of unique states encountered during evaluation not in Q-table: {len(unseen_states)}")
+	if total_actions > 0:
+		print(f"Percentage of actions taken from Q-table: {(q_table_actions / total_actions) * 100:.2f}%")
+		print(f"Percentage of random actions (unseen states): {(random_actions / total_actions) * 100:.2f}%")
+
+	# --- Generate and Save Heatmap ---
+	df = pd.DataFrame(action_counts).T
+	df.columns = action_names
+	
+	# Normalize rows to get distributions
+	df_norm = df.div(df.sum(axis=1), axis=0).fillna(0)
+	
+	plt.figure(figsize=(12, 8))
+	sns.heatmap(df_norm, annot=True, cmap='viridis', fmt=".2f")
+	plt.title(f'Normalized Action Distribution ({num_episodes} episodes, {decay_rate} decay)')
+	plt.xlabel('Actions')
+	plt.ylabel('Context')
+	plt.tight_layout()
+	plt.savefig(f'action_dist_{num_episodes}_{decay_rate}.png')
+	print(f"Action distribution heatmap saved to action_dist_{num_episodes}_{decay_rate}.png")
+	
+	print("--- End of Evaluation ---")
