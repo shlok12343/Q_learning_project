@@ -7,7 +7,7 @@ from vis_gym import *
 import matplotlib.pyplot as plt
 import seaborn as sns
 import pandas as pd
-
+# used AI for debugging, concepts and snippets where I did know syntaxt or libraries.
 BOLD = '\033[1m'  # ANSI escape sequence for bold text
 RESET = '\033[0m' # ANSI escape sequence to reset text formattin
 
