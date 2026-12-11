@@ -7,7 +7,7 @@ Designed for both players who want to jump right into the game and beginners loo
 <img width="1097" height="697" alt="Screenshot 2026-12-11 at 3 50 34 PM" src="https://github.com/user-attachments/assets/80d56fd6-4d82-4b50-a366-87f099443cf0" />
 
 
-> **Note on the screenshot & grid view:** The full castle grid is **7×7** with zero-based coordinates from `(0,0)` to `(6,6)`. Depending on your view or fog-of-war / local observation visibility, only part of the board may be visible at a given moment.
+> **Note on grid:** The full castle grid is **7×7** with zero-based coordinates from `(0,0)` to `(6,6)`.
 
 ---
 
@@ -62,7 +62,7 @@ You spawn at a random starting tile inside a **7×7 castle grid** (zero-based co
 
 ### Environment & Gameplay Rules
 
-- **Grid Coordinates:** The grid uses zero-based indexing, running from `(0,0)` to `(6,6)`. Only part of the board may be visible at once due to fog-of-war / limited visibility.
+- **Grid Coordinates:** The grid uses zero-based indexing, running from `(0,0)` to `(6,6)`. Only part of the board may be visible at once due to limited visibility.
 - **Guards (G1–G4):** Four guards patrol the castle and move randomly after each player action, unless the episode has already ended.
 - **Fighting & Hiding:** Fighting and hiding are available when the player and a guard occupy the **same tile** (not merely adjacent tiles). A failed hiding attempt leads to a fight.
 - **Traps:** Orange triangle tiles that penalize your score and reduce your health when triggered.
@@ -101,13 +101,13 @@ In addition to manual play, this project implements a **Tabular Q-Learning** age
 | **Invalid action** | `−5` | None |
 | **Move out of bounds** | `−5` | None |
 
-- **The Q-Table & Exploration:** The agent stores expected future rewards for every `(State, Action)` pair in a lookup table called a **Q-table**. Early in training, the agent explores randomly (high $\epsilon$). Over hundreds of thousands of episodes, $\epsilon$ decays, shifting the agent from random exploration to exploiting the highest-reward strategies it has discovered.
+- **The Q-Table & Exploration:** The agent stores expected future rewards for every `(State, Action)` pair in a lookup table called a **Q-table**. Early in training, the agent explores randomly (high $\epsilon$). Over hundreds of thousands of episodes, $\epsilon$ decays, shifting the agent from random exploration to exploiting the highest reward strategies it has discovered.
 
 ---
 
 ## Training and Evaluating the AI
 
-You can train a new Q-learning agent from scratch, run evaluation to generate metrics and plots, or watch a pretrained model play. **Training** creates the Q-table and rewards graph, whereas **evaluation** runs test episodes to compute statistics and generate the action-distribution heatmap.
+You can train a new Q-learning agent from scratch, run evaluation to generate metrics and plots, or watch a pretrained model play. **Training** creates the Q-table and rewards graph, whereas **evaluation** runs test episodes to compute statistics and generate the action distribution heatmap.
 
 ### Key Concepts: Episodes & Exploration
 
